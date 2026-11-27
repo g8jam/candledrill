@@ -3048,6 +3048,17 @@ export class PriceChart {
     this.freehandPoints.push({ t, p });
   }
 
+  /** Keep the style bar just below the drawing palette, whatever its height. */
+  private paletteWatch: ResizeObserver | null = null;
+  private placeStyleBar(): void {
+    const pal = this.container.querySelector<HTMLElement>('.drawing-palette');
+    if (pal && !this.paletteWatch && typeof ResizeObserver !== 'undefined') {
+      this.paletteWatch = new ResizeObserver(() => this.placeStyleBar());
+      this.paletteWatch.observe(pal);
+    }
+    this.styleBar.style.top = pal ? `${pal.offsetTop + pal.offsetHeight + 6}px` : '';
+  }
+
   private syncStyleBar(): void {
     const d = this.drawings.find((x) => x.id === this.selected);
     if (d && EXTENDABLE_KINDS.has(d.kind) && !this.lockedIds.has(d.id)) {
@@ -3069,6 +3080,7 @@ export class PriceChart {
         this.editHandler?.(next);
       });
       this.styleBar.replaceChildren(ext);
+      this.placeStyleBar();
       return;
     }
     if (!d || d.kind !== 'text') {
@@ -3116,6 +3128,7 @@ export class PriceChart {
     label.className = 'muted small';
     label.textContent = t('pr.textStyle');
     this.styleBar.replaceChildren(label, color, size, edit);
+    this.placeStyleBar();
   }
 
   /**
@@ -3817,6 +3830,7 @@ export class PriceChart {
 
   destroy(): void {
     this.clearBarContextHold();
+    this.paletteWatch?.disconnect();
     window.removeEventListener('keydown', this.onShiftKey);
     window.removeEventListener('keyup', this.onShiftKey);
     ExtendRight.listeners.delete(this.onExtendToggle);
