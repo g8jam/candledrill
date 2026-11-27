@@ -815,6 +815,7 @@ export class PriceChart {
     this.drawings = this.drawings.map((x) => (x.id === next.id ? next : x));
     this.overlaySig = '';
     this.renderOverlay();
+    this.syncStyleBar();
     this.editHandler?.(next);
   };
 
@@ -2117,6 +2118,7 @@ export class PriceChart {
             nodes,
             hit,
             { 'stroke-dasharray': '6 4', 'data-kind': 'rect-mid' },
+            extendsRight(d),
           );
         handle(d, 'p1', x1, y1);
         handle(d, 'p2', x2, y2);
@@ -3048,6 +3050,27 @@ export class PriceChart {
 
   private syncStyleBar(): void {
     const d = this.drawings.find((x) => x.id === this.selected);
+    if (d && EXTENDABLE_KINDS.has(d.kind) && !this.lockedIds.has(d.id)) {
+      // Rectangle, Fib, CE, 1/8: switch this drawing's extension to the right edge.
+      this.styleBar.hidden = false;
+      const on = extendsRight(d);
+      const ext = document.createElement('button');
+      ext.type = 'button';
+      ext.className = 'small';
+      ext.textContent = t('pr.extendRight');
+      ext.dataset.testid = 'drawing-extend';
+      ext.setAttribute('aria-pressed', String(on));
+      ext.addEventListener('click', () => {
+        const next = { ...d, extend: !on } as Drawing;
+        this.drawings = this.drawings.map((x) => (x.id === next.id ? next : x));
+        this.overlaySig = '';
+        this.renderOverlay();
+        this.syncStyleBar();
+        this.editHandler?.(next);
+      });
+      this.styleBar.replaceChildren(ext);
+      return;
+    }
     if (!d || d.kind !== 'text') {
       this.styleBar.hidden = true;
       this.styleBar.replaceChildren();
@@ -3111,6 +3134,8 @@ export class PriceChart {
     nodes: SVGElement[],
     hit: (d: Drawing, node: SVGElement) => void,
     lineAttrs: Record<string, string | number> = {},
+    /** Put the text at the line's right end instead of its middle (extended rectangle). */
+    textAtEnd = false,
   ): void {
     const editable = !this.lockedIds.has(d.id);
     const placeholder = !d.text && editable && this.selected === d.id;
@@ -3131,11 +3156,15 @@ export class PriceChart {
       line(x1, y1, x2, y2);
       return;
     }
-    const mx = (x1 + x2) / 2;
-    const my = (y1 + y2) / 2;
+    let mx = (x1 + x2) / 2;
+    let my = (y1 + y2) / 2;
     const len = Math.hypot(x2 - x1, y2 - y1);
     const gap = measureLabel(label) + 12;
-    if (len > gap + 4) {
+    if (textAtEnd) {
+      line(x1, y1, Math.max(x1, x2 - gap), y2);
+      mx = x2 - gap / 2;
+      my = y2;
+    } else if (len > gap + 4) {
       const k = gap / 2 / len;
       line(x1, y1, mx - (x2 - x1) * k, my - (y2 - y1) * k);
       line(mx + (x2 - x1) * k, my + (y2 - y1) * k, x2, y2);

@@ -1121,7 +1121,8 @@ table.data.compact th {
 .drawing-palette-clear {
   margin-left: 2px;
 }
-.drawing-palette button[aria-pressed='true'] {
+.drawing-palette button[aria-pressed='true'],
+.drawing-style-bar button[aria-pressed='true'] {
   border-color: var(--accent);
   color: var(--accent);
 }
