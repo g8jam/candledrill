@@ -90,7 +90,7 @@ import { t, type MessageKey } from './i18n.js';
 import { fromDisplayWall, toDisplayWall } from './display-time.js';
 import { getSettings } from './settings.js';
 import { el } from './format.js';
-import { ExtendRight, HorizontalLock } from './drawing-palette.js';
+import { DrawingLock, ExtendRight, HorizontalLock } from './drawing-palette.js';
 
 /** A bounded window within loaded, revealed bars; both trade endpoints must exist. */
 export function tradeWindow(
@@ -681,6 +681,7 @@ export class PriceChart {
     container.addEventListener('pointerleave', this.onHover, true);
     window.addEventListener('keyup', this.onShiftKey);
     ExtendRight.listeners.add(this.onExtendToggle);
+    DrawingLock.listeners.add(this.onDrawingLock);
     for (const type of ['pointerdown', 'pointerup', 'pointercancel'])
       window.addEventListener(type, this.onTouchPointer as EventListener, true);
     // Capture phase, so the library never turns this wheel into a time-axis zoom.
@@ -1690,6 +1691,8 @@ export class PriceChart {
     // Invisible, wider targets so an unselected drawing can be clicked (selected) or dragged.
     const hit = (d: Drawing, node: SVGElement) => {
       node.classList.add('hit');
+      node.setAttribute('data-drawing', d.id);
+      if (!this.grabbable(d)) node.style.pointerEvents = 'none';
       node.addEventListener('pointerdown', (ev) => this.startDrag(ev, d, 'body'));
       nodes.push(node);
     };
@@ -2164,6 +2167,10 @@ export class PriceChart {
         });
         riskRect.addEventListener('pointerdown', (ev) => this.startDrag(ev, d, 'body'));
         rewardRect.addEventListener('pointerdown', (ev) => this.startDrag(ev, d, 'body'));
+        if (!this.grabbable(d)) {
+          riskRect.style.pointerEvents = 'none';
+          rewardRect.style.pointerEvents = 'none';
+        }
         nodes.push(
           riskRect,
           rewardRect,
@@ -2224,7 +2231,9 @@ export class PriceChart {
               height: 12,
               fill: 'transparent',
               class: 'hit resize-ns',
+              'data-drawing': d.id,
             });
+            if (!this.grabbable(d)) strip.style.pointerEvents = 'none';
             strip.addEventListener('pointerdown', (ev) => this.startDrag(ev, d, part));
             nodes.push(strip);
           }
@@ -2689,16 +2698,22 @@ export class PriceChart {
       )
         return;
       if (this.touchCursor) return;
+      // Lock on: holding a drawing for a second selects it (the bar menu waits elsewhere).
+      const lockedId = DrawingLock.on ? this.drawingAt(e.clientX, e.clientY) : null;
       this.barHoldStart = { x: e.clientX, y: e.clientY };
       if (this.barContextTimer) clearTimeout(this.barContextTimer);
-      this.barContextTimer = setTimeout(() => {
-        this.barContextTimer = undefined;
-        const held = this.barHoldStart;
-        this.barHoldStart = null;
-        if (!held) return;
-        this.swallowClick = true;
-        emit(held.x, held.y);
-      }, 550);
+      this.barContextTimer = setTimeout(
+        () => {
+          this.barContextTimer = undefined;
+          const held = this.barHoldStart;
+          this.barHoldStart = null;
+          if (!held) return;
+          this.swallowClick = true;
+          if (lockedId) this.selectHeld(lockedId);
+          else emit(held.x, held.y);
+        },
+        lockedId ? 1000 : 550,
+      );
     });
     this.container.addEventListener('pointermove', (e) => {
       const start = this.barHoldStart;
@@ -2708,6 +2723,33 @@ export class PriceChart {
     this.container.addEventListener('pointerup', () => this.clearBarContextHold());
     this.container.addEventListener('pointercancel', () => this.clearBarContextHold());
   }
+
+  /** Drawings can be grabbed directly unless Lock is on (then only the selected one). */
+  private grabbable(d: Drawing): boolean {
+    return !DrawingLock.on || this.selected === d.id;
+  }
+
+  /** Id of an unselected drawing under a point while Lock is on, else null. */
+  private drawingAt(x: number, y: number): string | null {
+    this.overlay.classList.add('lock-probe');
+    const hitEl = document.elementFromPoint(x, y);
+    this.overlay.classList.remove('lock-probe');
+    const id = hitEl?.closest?.('[data-drawing]')?.getAttribute('data-drawing') ?? null;
+    return id && id !== this.selected && !this.lockedIds.has(id) ? id : null;
+  }
+
+  private selectHeld(id: string): void {
+    this.selected = id;
+    this.syncStyleBar();
+    this.overlaySig = '';
+    this.renderOverlay();
+    navigator.vibrate?.(15);
+  }
+
+  private readonly onDrawingLock = (): void => {
+    this.overlaySig = '';
+    this.renderOverlay();
+  };
 
   private clearBarContextHold(): void {
     if (this.barContextTimer) clearTimeout(this.barContextTimer);
@@ -3834,6 +3876,7 @@ export class PriceChart {
     window.removeEventListener('keydown', this.onShiftKey);
     window.removeEventListener('keyup', this.onShiftKey);
     ExtendRight.listeners.delete(this.onExtendToggle);
+    DrawingLock.listeners.delete(this.onDrawingLock);
     for (const type of ['pointerdown', 'pointerup', 'pointercancel'])
       window.removeEventListener(type, this.onTouchPointer as EventListener, true);
     cancelAnimationFrame(this.raf);

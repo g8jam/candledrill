@@ -199,6 +199,8 @@ export const ja: Record<MessageKey, string> = {
   'pr.scrollLatest': '最新の足へ移動',
   'pr.hLock': '水平',
   'pr.extendRight': '延長',
+  'pr.drawingLock': 'ロック',
+  'pr.drawingLockHint': '1 秒長押しで描画を選択',
   'pr.touchMoveStart': 'ドラッグしてカーソルを始点へ',
   'pr.touchTapFirst': 'タップして最初の点を設定',
   'pr.touchMoveNext': 'ドラッグしてカーソルを次の点へ',

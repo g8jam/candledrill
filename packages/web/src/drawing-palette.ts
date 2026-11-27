@@ -48,6 +48,29 @@ export const ExtendRight = {
   },
 };
 
+const LOCK_KEY = 'candledrill.drawingLock';
+
+/** Palette toggle: drawings are picked only by a 1-second press, so swipes pan the chart. */
+export const DrawingLock = {
+  on: (() => {
+    try {
+      return localStorage.getItem(LOCK_KEY) === '1';
+    } catch {
+      return false;
+    }
+  })(),
+  listeners: new Set<() => void>(),
+  toggle(): void {
+    this.on = !this.on;
+    try {
+      localStorage.setItem(LOCK_KEY, this.on ? '1' : '0');
+    } catch {
+      // Preference only.
+    }
+    for (const f of this.listeners) f();
+  },
+};
+
 export type PaletteTool =
   | 'hline'
   | 'tline'
@@ -116,6 +139,7 @@ export class DrawingPalette {
   private offSettings: () => void = () => undefined;
   private syncHLock: () => void = () => undefined;
   private syncExtend: () => void = () => undefined;
+  private syncLock: () => void = () => undefined;
 
   constructor(
     container: HTMLElement,
@@ -228,6 +252,24 @@ export class DrawingPalette {
     ExtendRight.listeners.add(this.syncExtend);
     extendBtn.addEventListener('click', () => ExtendRight.toggle());
     this.toolsEl.append(extendBtn);
+
+    const lockBtn = el(
+      'button',
+      {
+        type: 'button',
+        class: 'small',
+        title: t('pr.drawingLockHint'),
+        'data-testid': 'palette-lock',
+        'data-i18n': 'pr.drawingLock',
+        'data-i18n-title': 'pr.drawingLockHint',
+      },
+      t('pr.drawingLock'),
+    );
+    this.syncLock = () => lockBtn.setAttribute('aria-pressed', String(DrawingLock.on));
+    this.syncLock();
+    DrawingLock.listeners.add(this.syncLock);
+    lockBtn.addEventListener('click', () => DrawingLock.toggle());
+    this.toolsEl.append(lockBtn);
 
     const clear = el(
       'button',
@@ -349,6 +391,7 @@ export class DrawingPalette {
     this.offSettings();
     HorizontalLock.listeners.delete(this.syncHLock);
     ExtendRight.listeners.delete(this.syncExtend);
+    DrawingLock.listeners.delete(this.syncLock);
     this.root.remove();
   }
 }

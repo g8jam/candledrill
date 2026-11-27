@@ -1310,6 +1310,10 @@ a#tv-attr-logo svg {
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
+/* Lock: probing for a held drawing reaches hit areas that ignore touches. */
+svg.draw-overlay.lock-probe [data-drawing] {
+  pointer-events: all !important;
+}
 svg.draw-overlay .hit {
   pointer-events: all;
   cursor: pointer;
