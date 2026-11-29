@@ -1912,8 +1912,11 @@ export class PriceChart {
           handle(d, 'p1', x1, y1);
           handle(d, 'p2', x2, y2);
         } else if (d.kind === 'eighth') {
-          // 1/8: "level (price)" left of the anchors, lines extended to the price axis.
+          // 1/8: "level (price)" at the right end, as CE does: at the price axis when
+          // extended, else just right of the anchors.
           const left = Math.min(x1, x2);
+          const ext = extendsRight(d);
+          const right = ext ? plotW : Math.max(x1, x2);
           const dpv = tickDecimals(this.tick);
           nodes.push(svg('line', { x1, y1, x2, y2, stroke: color, 'stroke-dasharray': '5 4' }));
           for (const lv of EIGHTH_LEVELS) {
@@ -1921,25 +1924,27 @@ export class PriceChart {
             const y = this.yOf(price);
             if (y === null) continue;
             const c = lv === 0.5 ? EIGHTH_MID_COLOR : color;
+            const text = `${lv} (${price.toLocaleString('en-US', { minimumFractionDigits: dpv, maximumFractionDigits: dpv })})`;
+            const textW = text.length * 7;
             nodes.push(
               svg('line', {
                 x1: left,
                 y1: y,
-                x2: extendsRight(d) ? plotW : Math.max(x1, x2),
+                x2: ext ? Math.max(left, right - textW - 10) : right,
                 y2: y,
                 stroke: c,
                 'stroke-dasharray': '6 8',
               }),
             );
             const label = svg('text', {
-              x: left - 8,
+              x: ext ? right - 4 : right + 8,
               y: y + 4,
               'font-size': '12px',
-              'text-anchor': 'end',
+              'text-anchor': ext ? 'end' : 'start',
               style: `fill: ${c}; stroke: none`,
               'data-kind': 'eighth-level',
             });
-            label.textContent = `${lv} (${price.toLocaleString('en-US', { minimumFractionDigits: dpv, maximumFractionDigits: dpv })})`;
+            label.textContent = text;
             nodes.push(label);
           }
           handle(d, 'p1', x1, y1);
