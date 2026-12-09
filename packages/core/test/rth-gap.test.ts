@@ -14,19 +14,20 @@ const bar = (time: number, open: number, close: number): Bar => ({
 });
 
 describe('rthGap', () => {
-  it('takes the 16:14 close and the 09:30 open (New York wall time)', () => {
+  it('takes the 16:59 close and the 09:30 open (New York wall time)', () => {
     const bars = [
       bar(wall('2026-11-12T16:13:00'), 100, 101),
-      bar(wall('2026-11-12T16:14:00'), 101, 102), // close 102
-      bar(wall('2026-11-12T16:15:00'), 102, 999), // after the close
+      bar(wall('2026-11-12T16:14:00'), 101, 50), // old 16:15 cut-off, not the close
+      bar(wall('2026-11-12T16:59:00'), 101, 102), // close 102 (05:59 Taipei in winter)
+      bar(wall('2026-11-12T17:00:00'), 102, 999), // after the halt
       bar(wall('2026-11-13T09:29:00'), 999, 998), // pre-market
       bar(wall('2026-11-13T09:30:00'), 95, 96), // open 95
       bar(wall('2026-11-13T09:31:00'), 96, 97),
     ];
     expect(rthGap(bars)).toEqual({
-      closeIndex: 1,
+      closeIndex: 2,
       close: 102,
-      openIndex: 4,
+      openIndex: 5,
       open: 95,
       date: '2026-11-13',
     });

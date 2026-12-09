@@ -3598,7 +3598,7 @@ export class PriceChart {
       atmOn && this.barSeconds <= 1800
         ? atmSessions(bars, this.indicatorAgg.utcOffsetMinutes ?? 0)
         : [];
-    // RTH opening gap: needs bars that end on the 16:15 New York close (15 min or less).
+    // RTH opening gap: needs bars that end on the 17:00 New York halt and start at 09:30 (15 min or less).
     const gapSetting = this.indicatorConfig.overlays.find((o) => o.kind === 'rthgap' && o.visible);
     this.rthGapData =
       gapSetting && this.barSeconds <= 900

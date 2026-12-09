@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// RTH opening gap: the previous regular session's close (the bar before 16:15 New York,
-// 05:14 Taipei in winter) and today's open (09:30 New York, 22:30 Taipei in winter).
+// RTH opening gap: the previous day's close (the bar before the 17:00 New York daily halt,
+// 05:59 Taipei in winter) and today's open (09:30 New York, 22:30 Taipei in winter).
 // Like the ATM zones, times are exchange-local (New York wall time for the NQ datasets),
 // so daylight saving needs no handling here.
 
 import type { Bar } from './types.js';
 
 export interface RthGap {
-  /** Last regular-session bar of the previous day. */
+  /** Last bar of the previous day before the 17:00 halt. */
   readonly closeIndex: number;
   readonly close: number;
   /** First regular-session bar of the day. */
@@ -19,7 +19,7 @@ export interface RthGap {
 }
 
 const RTH_OPEN = 9 * 60 + 30;
-const RTH_CLOSE = 16 * 60 + 15;
+const DAY_CLOSE = 17 * 60;
 
 /** The most recent opening gap, or null before the second regular session. */
 export function rthGap(bars: readonly Bar[], utcOffsetMinutes = 0): RthGap | null {
@@ -30,7 +30,7 @@ export function rthGap(bars: readonly Bar[], utcOffsetMinutes = 0): RthGap | nul
     const local = b.time + utcOffsetMinutes * 60;
     const day = Math.floor(local / 86_400);
     const minute = Math.floor((local - day * 86_400) / 60);
-    if (minute < RTH_OPEN || minute >= RTH_CLOSE) continue;
+    if (minute < RTH_OPEN || minute >= DAY_CLOSE) continue;
     if (last && last.day !== day) {
       gap = {
         closeIndex: last.index,
