@@ -392,9 +392,12 @@ export const EXTENDABLE_KINDS: ReadonlySet<Drawing['kind']> = new Set([
   'ce',
   'eighth',
 ]);
-/** Time of a drawing's last point; null for a horizontal line, which has none. */
+/**
+ * Time of a drawing's last point; null for drawings that reach the right edge (horizontal
+ * lines, rays, extended shapes), so clearing old drawings keeps them.
+ */
 export function drawingEnd(d: Drawing): number | null {
-  if (d.kind === 'hline') return null;
+  if (d.kind === 'hline' || d.kind === 'ray' || extendsRight(d)) return null;
   if (d.kind === 'text') return d.t;
   if (d.kind === 'freehand') return Math.max(...d.points.map((p) => p.t));
   return Math.max(d.t1, d.t2);
