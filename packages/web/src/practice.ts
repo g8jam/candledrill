@@ -1012,6 +1012,7 @@ export class PracticeView {
       fib: 'v1.toolFib',
       ce: 'v1.toolCe',
       eighth: 'v1.toolEighth',
+      fifth: 'v1.toolFifth',
       measure: 'v1.toolMeasure',
       rect: 'pr.rect',
       text: 'pr.textTool',
@@ -1323,6 +1324,7 @@ export class PracticeView {
       this.drawMode === 'fib' ||
       this.drawMode === 'ce' ||
       this.drawMode === 'eighth' ||
+      this.drawMode === 'fifth' ||
       this.drawMode === 'measure' ||
       this.drawMode === 'channel' ||
       this.drawMode === 'prange'

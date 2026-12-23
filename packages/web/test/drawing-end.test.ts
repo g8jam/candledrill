@@ -25,6 +25,7 @@ describe('drawingEnd (clear drawings older than 3 days)', () => {
   it('keeps drawings that reach the right edge', () => {
     expect(drawingEnd({ kind: 'ray', id: 'r', t1: 1, p1: 1, t2: 2, p2: 2 })).toBeNull();
     expect(drawingEnd({ kind: 'eighth', id: 'e', t1: 1, p1: 1, t2: 2, p2: 2 })).toBeNull();
+    expect(drawingEnd({ kind: 'fifth', id: 'h', t1: 1, p1: 1, t2: 2, p2: 2 })).toBeNull();
     expect(
       drawingEnd({ kind: 'rect', id: 'f', t1: 1, p1: 1, t2: 2, p2: 2, extend: true }),
     ).toBeNull();

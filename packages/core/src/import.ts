@@ -171,6 +171,7 @@ const TWO_POINT_KINDS = new Set([
   'fib',
   'ce',
   'eighth',
+  'fifth',
   'measure',
   'prange',
 ]);
@@ -205,8 +206,8 @@ export function drawingIssues(d: unknown): string[] {
       // A trendline (or a rectangle's middle line) may also carry text.
       const tlineText =
         (x.kind === 'tline' || x.kind === 'rect' || x.kind === 'ray') && x.text !== undefined;
-      // Rectangle, Fib, CE and 1/8 may extend to the right edge.
-      const extendable = ['rect', 'fib', 'ce', 'eighth'].includes(x.kind as string);
+      // Rectangle, Fib, CE, 1/8 and 1/5 may extend to the right edge.
+      const extendable = ['rect', 'fib', 'ce', 'eighth', 'fifth'].includes(x.kind as string);
       const keys = Object.keys(x).filter(
         (k) => k !== 'color' && !(tlineText && k === 'text') && !(extendable && k === 'extend'),
       );

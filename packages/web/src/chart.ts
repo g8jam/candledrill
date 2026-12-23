@@ -246,6 +246,16 @@ export type Drawing =
       color?: string;
       extend?: boolean;
     }
+  | {
+      kind: 'fifth';
+      id: string;
+      t1: number;
+      p1: number;
+      t2: number;
+      p2: number;
+      color?: string;
+      extend?: boolean;
+    }
   | { kind: 'measure'; id: string; t1: number; p1: number; t2: number; p2: number; color?: string }
   | {
       kind: 'channel';
@@ -391,6 +401,7 @@ export const EXTENDABLE_KINDS: ReadonlySet<Drawing['kind']> = new Set([
   'fib',
   'ce',
   'eighth',
+  'fifth',
 ]);
 /**
  * Time of a drawing's last point; null for drawings that reach the right edge (horizontal
@@ -404,12 +415,14 @@ export function drawingEnd(d: Drawing): number | null {
 }
 /** Whether a drawing runs to the right edge; CE and 1/8 did before the option existed. */
 export function extendsRight(d: Drawing): boolean {
-  if (d.kind === 'ce' || d.kind === 'eighth') return d.extend ?? true;
+  if (d.kind === 'ce' || d.kind === 'eighth' || d.kind === 'fifth') return d.extend ?? true;
   if (d.kind === 'rect' || d.kind === 'fib') return d.extend ?? false;
   return false;
 }
 /** 1/8 levels, p1 = 1 and p2 = 0. */
 export const EIGHTH_LEVELS = [1, 0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0] as const;
+/** 1/5 levels (five lines, quarters), p1 = 1 and p2 = 0. */
+export const FIFTH_LEVELS = [1, 0.75, 0.5, 0.25, 0] as const;
 /** The 1/8 tool's 50% level stands out in red. */
 const EIGHTH_MID_COLOR = '#f23645';
 
@@ -1733,6 +1746,7 @@ export class PriceChart {
             d.kind === 'fib' ||
             d.kind === 'ce' ||
             d.kind === 'eighth' ||
+            d.kind === 'fifth' ||
             d.kind === 'channel') &&
           a != null &&
           b != null &&
@@ -1826,6 +1840,7 @@ export class PriceChart {
         d.kind === 'fib' ||
         d.kind === 'ce' ||
         d.kind === 'eighth' ||
+        d.kind === 'fifth' ||
         d.kind === 'measure' ||
         d.kind === 'channel'
       ) {
@@ -1914,7 +1929,7 @@ export class PriceChart {
           }
           handle(d, 'p1', x1, y1);
           handle(d, 'p2', x2, y2);
-        } else if (d.kind === 'eighth') {
+        } else if (d.kind === 'eighth' || d.kind === 'fifth') {
           // 1/8: "level (price)" at the right end, as CE does: at the price axis when
           // extended, else just right of the anchors.
           const left = Math.min(x1, x2);
@@ -1922,11 +1937,13 @@ export class PriceChart {
           const right = ext ? plotW : Math.max(x1, x2);
           const dpv = tickDecimals(this.tick);
           nodes.push(svg('line', { x1, y1, x2, y2, stroke: color, 'stroke-dasharray': '5 4' }));
-          for (const lv of EIGHTH_LEVELS) {
+          const eighth = d.kind === 'eighth';
+          for (const lv of eighth ? EIGHTH_LEVELS : FIFTH_LEVELS) {
             const price = roundToTick(d.p2 + (d.p1 - d.p2) * lv, this.tick);
             const y = this.yOf(price);
             if (y === null) continue;
-            const c = lv === 0.5 ? EIGHTH_MID_COLOR : color;
+            // 1/8 marks 50% in red; 1/5 keeps every level in the drawing colour.
+            const c = eighth && lv === 0.5 ? EIGHTH_MID_COLOR : color;
             const text = `${lv} (${price.toLocaleString('en-US', { minimumFractionDigits: dpv, maximumFractionDigits: dpv })})`;
             const textW = text.length * 7;
             nodes.push(
@@ -1936,7 +1953,8 @@ export class PriceChart {
                 x2: ext ? Math.max(left, right - textW - 10) : right,
                 y2: y,
                 stroke: c,
-                'stroke-dasharray': '6 8',
+                'stroke-width': 1,
+                'shape-rendering': 'crispEdges',
               }),
             );
             const label = svg('text', {
@@ -1945,7 +1963,7 @@ export class PriceChart {
               'font-size': '12px',
               'text-anchor': ext ? 'end' : 'start',
               style: `fill: ${c}; stroke: none`,
-              'data-kind': 'eighth-level',
+              'data-kind': `${d.kind}-level`,
             });
             label.textContent = text;
             nodes.push(label);
@@ -2624,6 +2642,7 @@ export class PriceChart {
       d.kind === 'fib' ||
       d.kind === 'ce' ||
       d.kind === 'eighth' ||
+      d.kind === 'fifth' ||
       d.kind === 'measure' ||
       d.kind === 'channel' ||
       d.kind === 'prange'
