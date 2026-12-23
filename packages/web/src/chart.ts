@@ -1936,7 +1936,18 @@ export class PriceChart {
           const ext = extendsRight(d);
           const right = ext ? plotW : Math.max(x1, x2);
           const dpv = tickDecimals(this.tick);
-          nodes.push(svg('line', { x1, y1, x2, y2, stroke: color, 'stroke-dasharray': '5 4' }));
+          nodes.push(
+            // The anchor-to-anchor line stays faint (a third of full opacity).
+            svg('line', {
+              x1,
+              y1,
+              x2,
+              y2,
+              stroke: color,
+              'stroke-dasharray': '5 4',
+              'stroke-opacity': 1 / 3,
+            }),
+          );
           const eighth = d.kind === 'eighth';
           // Every level one device pixel thick: snap each line to the pixel grid so none
           // straddles two rows and renders thicker or blurred.
@@ -1985,7 +1996,18 @@ export class PriceChart {
           const right = ext ? plotW : Math.max(x1, x2);
           const dpv = tickDecimals(this.tick);
           const textStyle = `fill: ${color}; stroke: none`;
-          nodes.push(svg('line', { x1, y1, x2, y2, stroke: color, 'stroke-dasharray': '5 4' }));
+          nodes.push(
+            svg('line', {
+              x1,
+              y1,
+              x2,
+              y2,
+              stroke: color,
+              'stroke-dasharray': '5 4',
+              // Fib's anchor-to-anchor line stays faint (a third of full opacity), as 1/8 and 1/5.
+              ...(fib ? { 'stroke-opacity': 1 / 3 } : {}),
+            }),
+          );
           for (const lv of fib ? FIB_LEVELS : CE_LEVELS) {
             const price = fib ? d.p2 + (d.p1 - d.p2) * lv : d.p1 + (d.p2 - d.p1) * lv;
             const y = this.yOf(price);
