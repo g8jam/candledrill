@@ -1938,10 +1938,16 @@ export class PriceChart {
           const dpv = tickDecimals(this.tick);
           nodes.push(svg('line', { x1, y1, x2, y2, stroke: color, 'stroke-dasharray': '5 4' }));
           const eighth = d.kind === 'eighth';
+          // Every level one device pixel thick: snap each line to the pixel grid so none
+          // straddles two rows and renders thicker or blurred.
+          const dpr = window.devicePixelRatio || 1;
+          const lineW = Math.max(1, Math.round(dpr)) / dpr;
+          const odd = Math.max(1, Math.round(dpr)) % 2 === 1;
           for (const lv of eighth ? EIGHTH_LEVELS : FIFTH_LEVELS) {
             const price = roundToTick(d.p2 + (d.p1 - d.p2) * lv, this.tick);
-            const y = this.yOf(price);
-            if (y === null) continue;
+            const rawY = this.yOf(price);
+            if (rawY === null) continue;
+            const y = (Math.round(rawY * dpr - (odd ? 0.5 : 0)) + (odd ? 0.5 : 0)) / dpr;
             // 1/8 marks 50% in red; 1/5 keeps every level in the drawing colour.
             const c = eighth && lv === 0.5 ? EIGHTH_MID_COLOR : color;
             const text = `${lv} (${price.toLocaleString('en-US', { minimumFractionDigits: dpv, maximumFractionDigits: dpv })})`;
@@ -1953,8 +1959,7 @@ export class PriceChart {
                 x2: ext ? Math.max(left, right - textW - 10) : right,
                 y2: y,
                 stroke: c,
-                'stroke-width': 1,
-                'shape-rendering': 'crispEdges',
+                'stroke-width': lineW,
               }),
             );
             const label = svg('text', {
