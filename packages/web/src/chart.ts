@@ -1894,10 +1894,11 @@ export class PriceChart {
           nodes.push(label);
           handle(d, 'p1', x1, y1);
         } else if (d.kind === 'ray') {
-          // Extend from p1 through p2 to the plot edge.
+          // Extend from p1 through p2 to the plot edge. p2 may lie past the edge (a ray drawn
+          // on 6h, seen on 1m); the end, and its text, still stop at the edge.
           const dx = x2 - x1;
           const dy = y2 - y1;
-          const k = dx === 0 ? 0 : Math.max(1, (plotW - x1) / dx);
+          const k = dx === 0 ? 0 : x1 < plotW ? (plotW - x1) / dx : 1;
           const ex = dx === 0 ? x2 : dx > 0 ? x1 + dx * k : 0;
           const ey =
             dx === 0
