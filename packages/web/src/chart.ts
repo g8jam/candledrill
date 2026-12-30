@@ -543,9 +543,11 @@ export class PriceChart {
   private pendingAnchor: { t: number; p: number } | null = null;
   private crosshair: { t: number; p: number } | null = null;
   private shiftDown = false;
-  /** Shift held, or its on-screen stand-in (the palette Horizontal button) switched on. */
+  /** The active tool draws horizontally without Shift (rays). */
+  private horizontalTool = false;
+  /** Shift held, its on-screen stand-in (the palette Horizontal button) on, or a ray being drawn. */
   private get shiftOn(): boolean {
-    return this.shiftDown || HorizontalLock.on;
+    return this.shiftDown || HorizontalLock.on || this.horizontalTool;
   }
   private drawingsLoaded = false;
   /** Last press on a line's text, to detect a double-click across redraws. */
@@ -791,8 +793,9 @@ export class PriceChart {
    * next click will place (bar time, magnet price), also right of the last bar where the
    * library crosshair has nothing to show. The library's own lines are hidden meanwhile.
    */
-  setDrawingMode(on: boolean, points = 2): void {
+  setDrawingMode(on: boolean, points = 2, horizontal = false): void {
     this.drawingMode = on;
+    this.horizontalTool = horizontal;
     // Touch screens: a cursor at the centre of the chart (tools placed by tapping only).
     this.touchPoints = on ? points : 0;
     this.touchMoved = false;

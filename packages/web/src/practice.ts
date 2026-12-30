@@ -771,7 +771,7 @@ export class PracticeView {
             mode === 'short'
           ? 1
           : 2;
-    for (const p of this.panes) p.chart.setDrawingMode(mode !== null, points);
+    for (const p of this.panes) p.chart.setDrawingMode(mode !== null, points, mode === 'ray');
     if (prev === 'freehand') for (const p of this.panes) p.chart.stopFreehand();
     if (mode === 'freehand') {
       for (const p of this.panes) {
@@ -1346,14 +1346,14 @@ export class PracticeView {
         kind === 'channel'
           ? // Default width: 1% of price, user drags the middle handle to adjust.
             { kind, id, t1, p1: a.price, t2, p2: px, w: roundToTick(a.price * 0.01, tick) || tick }
-          : // Shift keeps a trendline or ray horizontal.
+          : // A ray starts horizontal (drag an end to tilt it); Shift keeps a trendline horizontal.
             {
               kind,
               id,
               t1,
               p1: a.price,
               t2,
-              p2: shift && (kind === 'tline' || kind === 'ray') ? a.price : px,
+              p2: kind === 'ray' || (shift && kind === 'tline') ? a.price : px,
               ...(EXTENDABLE_KINDS.has(kind) ? { extend: ExtendRight.on } : {}),
             };
       void this.saveDrawings([...this.drawings, next]);
@@ -2742,10 +2742,11 @@ export class PracticeView {
       else for (const p of this.palettes) p.collapse();
       return;
     }
-    // Alt+T: trendline tool, Alt+R: rectangle tool (as in TradingView).
-    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyT' || e.code === 'KeyR')) {
+    // Alt+T: trendline tool, Alt+R: rectangle tool (as in TradingView), Alt+W: ray tool.
+    const altTool = ({ KeyT: 'tline', KeyR: 'rect', KeyW: 'ray' } as const)[e.code as 'KeyT'];
+    if (e.altKey && !e.ctrlKey && !e.metaKey && altTool) {
       e.preventDefault();
-      this.setDrawMode(e.code === 'KeyT' ? 'tline' : 'rect');
+      this.setDrawMode(altTool);
       return;
     }
     // Alt+Shift+→: scroll every chart to the most recent bar (as in TradingView).
