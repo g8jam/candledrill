@@ -926,6 +926,16 @@ export class PracticeView {
     this.renderObjects();
   }
 
+  private toggleFlag(key: 'hidden' | 'locked', id: string): void {
+    if (!this.meta) return;
+    const set = new Set(this.flags[key]);
+    if (set.has(id)) set.delete(id);
+    else set.add(id);
+    this.flags = { ...this.flags, [key]: [...set] };
+    writeDrawingFlags(this.meta.id, this.flags);
+    this.renderDrawings();
+  }
+
   /** Object list: show / hide, lock / unlock, delete each drawing. */
   private renderObjects(): void {
     const list = this.objectsList;
@@ -934,14 +944,6 @@ export class PracticeView {
       list.replaceChildren(el('li', { class: 'muted small' }, t('v1.objectsNone')));
       return;
     }
-    const toggle = (key: 'hidden' | 'locked', id: string) => {
-      const set = new Set(this.flags[key]);
-      if (set.has(id)) set.delete(id);
-      else set.add(id);
-      this.flags = { ...this.flags, [key]: [...set] };
-      writeDrawingFlags(this.meta!.id, this.flags);
-      this.renderDrawings();
-    };
     list.replaceChildren(
       ...this.drawings.map((d) => {
         const isHidden = this.flags.hidden.includes(d.id);
@@ -956,7 +958,7 @@ export class PracticeView {
           },
           isHidden ? '◌' : '●',
         );
-        eye.addEventListener('click', () => toggle('hidden', d.id));
+        eye.addEventListener('click', () => this.toggleFlag('hidden', d.id));
         const lock = el(
           'button',
           {
@@ -967,7 +969,7 @@ export class PracticeView {
           },
           isLocked ? '🔒' : '🔓',
         );
-        lock.addEventListener('click', () => toggle('locked', d.id));
+        lock.addEventListener('click', () => this.toggleFlag('locked', d.id));
         const del = el(
           'button',
           { type: 'button', class: 'small ghost', title: t('pr.deleteDrawing') },
@@ -1151,6 +1153,7 @@ export class PracticeView {
       (d) => void this.saveDrawings(this.drawings.map((x) => (x.id === d.id ? d : x))),
     );
     chart.onDrawingDelete((id) => this.deleteDrawing(id));
+    chart.onDrawingLockToggle((id) => this.toggleFlag('locked', id));
     chart.onOrderLineDrag((orderId, price) => this.modifyOrderPrice(orderId, price));
     chart.onBarContext((c) => {
       if (c.time === null) return;
@@ -2756,7 +2759,7 @@ export class PracticeView {
       return;
     }
     if (e.key === 'Delete' || e.key === 'Backspace') {
-      const sel = this.panes.map((p) => p.chart.selectedDrawing).find((x) => x !== null);
+      const sel = this.panes.map((p) => p.chart.deletableDrawing).find((x) => x !== null);
       if (sel) this.deleteDrawing(sel);
       return;
     }

@@ -200,6 +200,7 @@ export const ja: Record<MessageKey, string> = {
   'pr.hLock': '水平',
   'pr.extendRight': '延長',
   'pr.drawingLock': 'ロック',
+  'pr.lockThis': 'この描画をロック（移動・編集・削除不可）',
   'pr.drawingLockHint': '1 秒長押しで描画を選択',
   'pr.touchMoveStart': 'ドラッグしてカーソルを始点へ',
   'pr.touchTapFirst': 'タップして最初の点を設定',

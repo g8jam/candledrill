@@ -190,6 +190,7 @@ export const zhHans: Record<MessageKey, string> = {
   'pr.hLock': '水平',
   'pr.extendRight': '延伸',
   'pr.drawingLock': '锁定',
+  'pr.lockThis': '锁定这个图形：不能移动、修改或删除',
   'pr.drawingLockHint': '长按 1 秒才选取图形',
   'pr.touchMoveStart': '拖动以移动准星到起点',
   'pr.touchTapFirst': '点一下设定第一个点',

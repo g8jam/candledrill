@@ -1149,14 +1149,20 @@ export class PriceChart {
   onDrawingEdit(handler: (d: Drawing) => void): void {
     this.editHandler = handler;
   }
+  /** The selected drawing's own lock button. */
+  onDrawingLockToggle(handler: (id: string) => void): void {
+    this.lockHandler = handler;
+  }
+  private lockHandler: ((id: string) => void) | undefined;
+  /** The selected drawing unless it is locked (locked ones are not deleted by key). */
+  get deletableDrawing(): string | null {
+    return this.selected && !this.lockedIds.has(this.selected) ? this.selected : null;
+  }
   onDrawingDelete(handler: (id: string) => void): void {
     this.deleteHandler = handler;
   }
   setPositionLabeler(fn: (d: Extract<Drawing, { kind: 'position' }>) => PositionLabels): void {
     this.labeler = fn;
-  }
-  get selectedDrawing(): string | null {
-    return this.selected;
   }
 
   private renderPriceLines(): void {
@@ -1730,7 +1736,8 @@ export class PriceChart {
       );
     this.drawings.forEach((d, i) => {
       const p = pts[i]!;
-      if (!this.lockedIds.has(d.id)) {
+      // Locked drawings get one too: it ignores drags, but a tap finds it (drawingAt).
+      {
         const [a, b, c, e] = p;
         if (d.kind === 'hline' && a != null) hitLine(d, 0, a, plotW, a);
         else if (d.kind === 'vline' && a != null) hitLine(d, a, 0, a, this.overlay.clientHeight);
@@ -1782,8 +1789,7 @@ export class PriceChart {
           this.selected = d.id;
           this.editTextContent(d);
         });
-        if (this.lockedIds.has(d.id)) nodes.push(t);
-        else hit(d, t);
+        hit(d, t);
         handle(d, 'body', x, y, true);
       } else if (d.kind === 'arrow') {
         const [x1, y1, x2, y2] = p;
@@ -1835,7 +1841,7 @@ export class PriceChart {
             'data-drawing': d.id,
           }),
         );
-        if (!this.lockedIds.has(d.id)) hit(d, nodes.pop()!);
+        hit(d, nodes.pop()!);
         handle(d, 'body', coords[0]!, coords[1]!, true);
       } else if (
         d.kind === 'ray' ||
@@ -2300,7 +2306,7 @@ export class PriceChart {
         handle(d, 'target', left + width / 2, yt);
         handle(d, 't2', left + width, ye, false, 10);
       }
-      if (this.selected === d.id && this.deleteHandler) {
+      if (this.selected === d.id && this.deleteHandler && !this.lockedIds.has(d.id)) {
         const anchor =
           d.kind === 'hline'
             ? [plotW - 44, p[0]]
@@ -2757,7 +2763,8 @@ export class PriceChart {
         return;
       if (this.touchCursor) return;
       // Lock on: holding a drawing for a second selects it (the bar menu waits elsewhere).
-      const lockedId = DrawingLock.on ? this.drawingAt(e.clientX, e.clientY) : null;
+      const under = DrawingLock.on ? this.drawingAt(e.clientX, e.clientY) : null;
+      const lockedId = under === this.selected ? null : under;
       this.barHoldStart = { x: e.clientX, y: e.clientY };
       if (this.barContextTimer) clearTimeout(this.barContextTimer);
       this.barContextTimer = setTimeout(
@@ -2782,25 +2789,31 @@ export class PriceChart {
     this.container.addEventListener('pointercancel', () => this.clearBarContextHold());
   }
 
-  /** Drawings can be grabbed directly unless Lock is on (then only the selected one). */
+  /**
+   * Drawings can be grabbed directly unless Lock is on (then only the selected one). One that
+   * is locked itself never is: drags over it pan the chart, a tap selects it (to unlock).
+   */
   private grabbable(d: Drawing): boolean {
-    return !DrawingLock.on || this.selected === d.id;
+    return !this.lockedIds.has(d.id) && (!DrawingLock.on || this.selected === d.id);
   }
 
-  /** Id of an unselected drawing under a point while Lock is on, else null. */
+  /** Id of the drawing under a point, also one that ignores touches. */
   private drawingAt(x: number, y: number): string | null {
     this.overlay.classList.add('lock-probe');
     const hitEl = document.elementFromPoint(x, y);
     this.overlay.classList.remove('lock-probe');
-    const id = hitEl?.closest?.('[data-drawing]')?.getAttribute('data-drawing') ?? null;
-    return id && id !== this.selected && !this.lockedIds.has(id) ? id : null;
+    return hitEl?.closest?.('[data-drawing]')?.getAttribute('data-drawing') ?? null;
   }
 
-  private selectHeld(id: string): void {
+  private selectDrawing(id: string): void {
     this.selected = id;
     this.syncStyleBar();
     this.overlaySig = '';
     this.renderOverlay();
+  }
+
+  private selectHeld(id: string): void {
+    this.selectDrawing(id);
     navigator.vibrate?.(15);
   }
 
@@ -3058,6 +3071,12 @@ export class PriceChart {
         )
       )
         return;
+      // A locked drawing ignores drags, so its tap arrives here: select it (to unlock it).
+      const under = this.drawingMode ? null : this.drawingAt(e.clientX, e.clientY);
+      if (under && this.lockedIds.has(under) && (!DrawingLock.on || under === this.selected)) {
+        if (under !== this.selected) this.selectDrawing(under);
+        return;
+      }
       if (this.selected) {
         this.selected = null;
         this.syncStyleBar();
@@ -3159,9 +3178,24 @@ export class PriceChart {
     this.styleBar.style.top = pal ? `${pal.offsetTop + pal.offsetHeight + 6}px` : '';
   }
 
+  /** Lock / unlock just the selected drawing. */
+  private lockButton(d: Drawing): HTMLElement {
+    const locked = this.lockedIds.has(d.id);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'small';
+    b.textContent = `${locked ? '🔒' : '🔓'} ${t('pr.drawingLock')}`;
+    b.title = t('pr.lockThis');
+    b.dataset.testid = 'drawing-lock';
+    b.setAttribute('aria-pressed', String(locked));
+    b.addEventListener('click', () => this.lockHandler?.(d.id));
+    return b;
+  }
+
   private syncStyleBar(): void {
     const d = this.drawings.find((x) => x.id === this.selected);
-    if (d && EXTENDABLE_KINDS.has(d.kind) && !this.lockedIds.has(d.id)) {
+    const locked = !!d && this.lockedIds.has(d.id);
+    if (d && EXTENDABLE_KINDS.has(d.kind) && !locked) {
       // Rectangle, Fib, CE, 1/8: switch this drawing's extension to the right edge.
       this.styleBar.hidden = false;
       const on = extendsRight(d);
@@ -3179,13 +3213,19 @@ export class PriceChart {
         this.syncStyleBar();
         this.editHandler?.(next);
       });
-      this.styleBar.replaceChildren(ext);
+      this.styleBar.replaceChildren(ext, this.lockButton(d));
       this.placeStyleBar();
       return;
     }
-    if (!d || d.kind !== 'text') {
+    if (!d) {
       this.styleBar.hidden = true;
       this.styleBar.replaceChildren();
+      return;
+    }
+    if (d.kind !== 'text' || locked) {
+      this.styleBar.hidden = false;
+      this.styleBar.replaceChildren(this.lockButton(d));
+      this.placeStyleBar();
       return;
     }
     this.styleBar.hidden = false;
@@ -3227,7 +3267,7 @@ export class PriceChart {
     const label = document.createElement('span');
     label.className = 'muted small';
     label.textContent = t('pr.textStyle');
-    this.styleBar.replaceChildren(label, color, size, edit);
+    this.styleBar.replaceChildren(label, color, size, edit, this.lockButton(d));
     this.placeStyleBar();
   }
 
@@ -3340,7 +3380,7 @@ export class PriceChart {
         }
       });
       hit(d, tx);
-    } else nodes.push(tx);
+    } else hit(d, tx);
   }
 
   /** Small inline input over the line's middle; Enter or leaving it saves, Esc cancels. */
